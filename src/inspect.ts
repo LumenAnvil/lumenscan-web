@@ -6,7 +6,7 @@
 // (see model.ts) works on the resulting `xdr.ScSpecEntry[]`, so the two sources
 // are interchangeable.
 
-import { contract, StrKey, xdr } from "@stellar/stellar-sdk";
+import { contract, rpc, StrKey, xdr } from "@stellar/stellar-sdk";
 
 export interface Network {
   id: string;
@@ -62,4 +62,23 @@ export async function fetchContractSpec(
 export function specFromWasm(bytes: Uint8Array): xdr.ScSpecEntry[] {
   const spec = contract.Spec.fromWasm(bytes);
   return spec.entries;
+}
+
+/**
+ * Fetch a deployed contract's raw WASM bytes over RPC.
+ *
+ * Used to read the contract's embedded metadata (see meta.ts), which the spec
+ * fetch above does not expose. The SDK does the two-step lookup — contract
+ * instance to code hash to code — the same way the CLI does.
+ */
+export async function fetchContractWasm(
+  contractId: string,
+  network: { rpcUrl: string; passphrase: string },
+): Promise<Uint8Array> {
+  const id = contractId.trim();
+  const server = new rpc.Server(network.rpcUrl, {
+    allowHttp: network.rpcUrl.startsWith("http://"),
+  });
+  const wasm = await server.getContractWasmByContractId(id);
+  return new Uint8Array(wasm);
 }

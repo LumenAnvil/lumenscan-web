@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { InterfaceView } from "./InterfaceView";
+import { MetaView } from "./MetaView";
 import {
   fetchContractSpec,
+  fetchContractWasm,
   isValidContractId,
   NETWORKS,
   specFromWasm,
 } from "./inspect";
 import { buildInterface, type Interface } from "./model";
+import { emptyMeta, metaFromWasm, type Meta } from "./meta";
 import { buildShareQuery, parseShareParams } from "./share";
 
 interface Result {
   source: string;
   iface: Interface;
+  meta: Meta;
   // Present only for network inspections, which can be linked; a file
   // inspection has no shareable URL because the bytes are local.
   shareQuery?: string;
@@ -48,10 +52,16 @@ export function App() {
       setStatus({ kind: "loading" });
       setCopied(false);
       try {
-        const entries = await fetchContractSpec(id, {
-          rpcUrl: endpoint,
-          passphrase: net.passphrase,
-        });
+        const connection = { rpcUrl: endpoint, passphrase: net.passphrase };
+        const entries = await fetchContractSpec(id, connection);
+        // Metadata is a second, additive lookup: if it fails, still show the
+        // interface rather than failing the whole inspection.
+        let meta = emptyMeta();
+        try {
+          meta = metaFromWasm(await fetchContractWasm(id, connection));
+        } catch {
+          // Leave meta empty; the interface above is what matters most.
+        }
         const shareQuery = buildShareQuery({ contractId: id, networkId: net.id });
         window.history.replaceState(null, "", shareQuery);
         setStatus({
@@ -59,6 +69,7 @@ export function App() {
           result: {
             source: `contract ${id}`,
             iface: buildInterface(entries),
+            meta,
             shareQuery,
           },
         });
@@ -118,7 +129,11 @@ export function App() {
       const entries = specFromWasm(bytes);
       setStatus({
         kind: "done",
-        result: { source: file.name, iface: buildInterface(entries) },
+        result: {
+          source: file.name,
+          iface: buildInterface(entries),
+          meta: metaFromWasm(bytes),
+        },
       });
     } catch (err) {
       setStatus({ kind: "error", message: describe(err) });
@@ -204,7 +219,7 @@ export function App() {
         {status.kind === "idle" && (
           <p className="hint">
             Paste a contract ID, or load a <code>.wasm</code> build, to see its
-            functions, types and events.
+            functions, types, events and metadata.
           </p>
         )}
         {status.kind === "loading" && <p className="hint">Fetching…</p>}
@@ -229,6 +244,7 @@ export function App() {
               )}
             </p>
             <InterfaceView iface={status.result.iface} />
+            <MetaView meta={status.result.meta} />
           </>
         )}
       </main>

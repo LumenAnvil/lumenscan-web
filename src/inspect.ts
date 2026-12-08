@@ -8,30 +8,17 @@
 
 import { contract, rpc, StrKey, xdr } from "@stellar/stellar-sdk";
 
-export interface Network {
-  id: string;
-  label: string;
-  rpcUrl: string;
-  passphrase: string;
-}
+// The network list lives in networks.ts, an SDK-free module in the initial
+// bundle; re-export the type here so spec callers can keep importing it from
+// inspect.ts alongside the fetchers.
+export type { Network } from "./networks";
 
-// Passphrases are the canonical Stellar network identifiers; the default RPC
-// URLs are the public endpoints. Both can be overridden in the UI.
-export const NETWORKS: Network[] = [
-  {
-    id: "testnet",
-    label: "Testnet",
-    rpcUrl: "https://soroban-testnet.stellar.org",
-    passphrase: "Test SDF Network ; September 2015",
-  },
-  {
-    id: "mainnet",
-    label: "Mainnet",
-    rpcUrl: "https://mainnet.sorobanrpc.com",
-    passphrase: "Public Global Stellar Network ; September 2015",
-  },
-];
-
+/**
+ * The authoritative contract-ID check: verifies the version byte and CRC16
+ * checksum, not just the shape `looksLikeContractId` (networks.ts) checks. It
+ * lives here because it needs the SDK, which is why the UI leans on the cheap
+ * shape check first and this one only once the SDK is loaded.
+ */
 export function isValidContractId(id: string): boolean {
   return StrKey.isValidContract(id.trim());
 }

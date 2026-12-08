@@ -3,7 +3,8 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { emptyMeta, isEmptyMeta, metaFromWasm } from "./meta";
+import { metaFromWasm } from "./meta-decode";
+import { emptyMeta, isEmptyMeta } from "./meta";
 
 // Decode the metadata of the same committed fixture model.test.ts uses, so the
 // metadata decoder is pinned to real contract bytes, not hand-built XDR. The

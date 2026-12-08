@@ -12,11 +12,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `contractmetav0` key/value entries (SDK version and any other `contractmeta!`
   the contract records) and the `contractenvmetav0` environment interface
   version, matching the `lumenscan` CLI's `meta` view. Metadata is parsed
-  straight from the WASM custom sections ([`src/meta.ts`](src/meta.ts)) without
-  compiling the module, so it works for a contract of any size; the network path
-  fetches the bytes via `getContractWasmByContractId`, and the decoder is pinned
-  to the committed `oracle.wasm` fixture by unit tests. Depends on
-  `@stellar/js-xdr` (already present transitively) for reading the XDR stream.
+  straight from the WASM custom sections
+  ([`src/meta-decode.ts`](src/meta-decode.ts)) without compiling the module, so
+  it works for a contract of any size; the network path fetches the bytes via
+  `getContractWasmByContractId`, and the decoder is pinned to the committed
+  `oracle.wasm` fixture by unit tests. Depends on `@stellar/js-xdr` (already
+  present transitively) for reading the XDR stream.
+
+### Changed
+
+- Cut the initial bundle by code-splitting the SDK onto the inspection path.
+  `@stellar/stellar-sdk` is about two thirds of the compiled code and is not
+  needed until an inspection runs, so the SDK-backed modules
+  ([`src/inspect.ts`](src/inspect.ts) and
+  [`src/meta-decode.ts`](src/meta-decode.ts)) are now loaded with dynamic
+  `import()` from [`src/App.tsx`](src/App.tsx), triggered by the first lookup.
+  The network list and a cheap, SDK-free contract-ID shape check moved to a new
+  [`src/networks.ts`](src/networks.ts), the metadata model split from its
+  decoder into [`src/meta.ts`](src/meta.ts), and [`src/model.ts`](src/model.ts)
+  now imports `xdr` with `import type` so it carries no runtime SDK dependency.
+  The entry chunk drops from ~910 KB to ~240 KB; the SDK is fetched in the
+  background on the first inspection. No change to behaviour.
 
 ### Added
 

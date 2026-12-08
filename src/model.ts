@@ -5,7 +5,10 @@
 // same way the CLI does (`Vec<String>`, `Option<u32>`, `Result<(), Error>`, …)
 // so the web output reads identically to `lumenscan`.
 
-import { xdr } from "@stellar/stellar-sdk";
+// Type-only: `xdr` is used solely to name decoded shapes, never called at
+// runtime, so this import erases at build time and keeps model.ts — and the
+// views that import it — out of the heavy SDK chunk.
+import type { xdr } from "@stellar/stellar-sdk";
 
 export interface Param {
   name: string;

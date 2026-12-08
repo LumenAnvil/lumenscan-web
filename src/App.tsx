@@ -2,16 +2,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { InterfaceView } from "./InterfaceView";
 import { MetaView } from "./MetaView";
-import {
-  fetchContractSpec,
-  fetchContractWasm,
-  isValidContractId,
-  NETWORKS,
-  specFromWasm,
-} from "./inspect";
+import { NETWORKS, looksLikeContractId } from "./networks";
 import { buildInterface, type Interface } from "./model";
-import { emptyMeta, metaFromWasm, type Meta } from "./meta";
+import { emptyMeta, type Meta } from "./meta";
 import { buildShareQuery, parseShareParams } from "./share";
+
+// The SDK-backed modules (@stellar/stellar-sdk and its XDR) are loaded on
+// demand, only when an inspection actually runs, so they stay out of the
+// initial bundle. Everything imported statically above is SDK-free.
+const loadInspect = () => import("./inspect");
+const loadMetaDecode = () => import("./meta-decode");
 
 interface Result {
   source: string;
@@ -53,11 +53,13 @@ export function App() {
       setCopied(false);
       try {
         const connection = { rpcUrl: endpoint, passphrase: net.passphrase };
+        const { fetchContractSpec, fetchContractWasm } = await loadInspect();
         const entries = await fetchContractSpec(id, connection);
         // Metadata is a second, additive lookup: if it fails, still show the
         // interface rather than failing the whole inspection.
         let meta = emptyMeta();
         try {
+          const { metaFromWasm } = await loadMetaDecode();
           meta = metaFromWasm(await fetchContractWasm(id, connection));
         } catch {
           // Leave meta empty; the interface above is what matters most.
@@ -83,7 +85,7 @@ export function App() {
   async function inspectNetwork(event: React.FormEvent) {
     event.preventDefault();
     const id = contractId.trim();
-    if (!isValidContractId(id)) {
+    if (!looksLikeContractId(id)) {
       setStatus({
         kind: "error",
         message:
@@ -104,7 +106,7 @@ export function App() {
       : undefined;
     if (net) selectNetwork(net.id);
 
-    if (shared.contractId && isValidContractId(shared.contractId)) {
+    if (shared.contractId && looksLikeContractId(shared.contractId)) {
       const target = net ?? network;
       void runNetworkInspection(shared.contractId, target, target.rpcUrl);
     }
@@ -126,6 +128,10 @@ export function App() {
     setStatus({ kind: "loading" });
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
+      const [{ specFromWasm }, { metaFromWasm }] = await Promise.all([
+        loadInspect(),
+        loadMetaDecode(),
+      ]);
       const entries = specFromWasm(bytes);
       setStatus({
         kind: "done",

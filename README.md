@@ -52,17 +52,33 @@ contract ID ─▶ contract.Client.from ─┐
 
 contract ID ─▶ getContractWasmByContractId ─┐
                                              ├─▶ metaFromWasm ─▶ <MetaView/>
- .wasm file ─────────────── bytes ───────────┘      (meta.ts)      (React)
+ .wasm file ─────────────── bytes ───────────┘   (meta-decode.ts)   (React)
 ```
 
 | File | Responsibility |
 | --- | --- |
-| [`src/inspect.ts`](src/inspect.ts) | Get spec entries and raw WASM, from the network or a `.wasm` file |
+| [`src/networks.ts`](src/networks.ts) | Network list and a cheap, SDK-free contract-ID shape check (initial bundle) |
+| [`src/inspect.ts`](src/inspect.ts) | Get spec entries and raw WASM, from the network or a `.wasm` file (SDK; loaded on demand) |
 | [`src/model.ts`](src/model.ts) | Decode `ScSpecEntry[]` into the view model; name types like the CLI |
-| [`src/meta.ts`](src/meta.ts) | Decode `contractmetav0` / `contractenvmetav0` into the metadata model |
+| [`src/meta.ts`](src/meta.ts) | The metadata model: plain types and helpers, SDK-free |
+| [`src/meta-decode.ts`](src/meta-decode.ts) | Decode `contractmetav0` / `contractenvmetav0` out of WASM (SDK; loaded on demand) |
 | [`src/InterfaceView.tsx`](src/InterfaceView.tsx) | Render the decoded interface |
 | [`src/MetaView.tsx`](src/MetaView.tsx) | Render the decoded metadata |
 | [`src/App.tsx`](src/App.tsx) | The form, network selection, and state |
+
+### Loading
+
+The `@stellar/stellar-sdk` is large — around two thirds of the compiled code —
+and nothing on screen needs it until an inspection runs. So the SDK-backed
+modules ([`src/inspect.ts`](src/inspect.ts) and
+[`src/meta-decode.ts`](src/meta-decode.ts)) are pulled in with dynamic
+`import()` from [`src/App.tsx`](src/App.tsx), only when a lookup starts.
+Everything the first paint needs — the form, the network list, the view
+components, the type model — is SDK-free and stays in the entry chunk. The
+result: the initial download is about **240 KB** of JavaScript instead of
+**~910 KB**, with the SDK fetched in the background on the first inspection.
+The type model reaches the SDK only through `import type`, which erases at
+build time, so naming XDR shapes costs the entry chunk nothing.
 
 ## Deploy
 
@@ -82,16 +98,16 @@ BASE_PATH=/lumenscan-web/ npm run build
 
 ## Scope and next steps
 
-A deliberately small core, with room to grow:
+A deliberately small core, with room to grow.
 
-- **Bundle size.** The SDK is large; code-splitting the network path from the
-  file path would cut the initial download.
+The initial bundle is now kept small by loading the SDK on demand — see
+[Loading](#loading) above; the entry chunk is about 240 KB rather than ~910 KB.
 
 Contract metadata is now shown: the `contractmetav0` entries (SDK version and
 any other `contractmeta!` the contract records) and the `contractenvmetav0`
 environment interface version appear in a **Meta** section below the interface,
 matching the CLI's `meta` view. It is read straight from the WASM custom
-sections — see [`src/meta.ts`](src/meta.ts).
+sections — see [`src/meta-decode.ts`](src/meta-decode.ts).
 
 ### Shareable links
 

@@ -1,8 +1,9 @@
 # Lumenscan Web
 
 Lumenscan in the browser: paste a deployed Soroban contract ID, or drop in a
-local `.wasm` build, and see its interface — functions, user-defined types and
-events — decoded from the contract's own WASM. No install, nothing to run.
+local `.wasm` build, and see its interface — functions, user-defined types,
+events and embedded metadata — decoded from the contract's own WASM. No install,
+nothing to run.
 
 It is the same idea as the
 [`lumenscan`](https://github.com/LumenAnvil/lumenscan) CLI, as a small
@@ -48,13 +49,19 @@ bytes rather than hand-built XDR, with no network needed.
 contract ID ─▶ contract.Client.from ─┐
                                       ├─▶ ScSpecEntry[] ─▶ buildInterface ─▶ <InterfaceView/>
  .wasm file ─▶ contract.Spec.fromWasm ┘        (model.ts)        (React)
+
+contract ID ─▶ getContractWasmByContractId ─┐
+                                             ├─▶ metaFromWasm ─▶ <MetaView/>
+ .wasm file ─────────────── bytes ───────────┘      (meta.ts)      (React)
 ```
 
 | File | Responsibility |
 | --- | --- |
-| [`src/inspect.ts`](src/inspect.ts) | Get spec entries, from the network or a `.wasm` file |
+| [`src/inspect.ts`](src/inspect.ts) | Get spec entries and raw WASM, from the network or a `.wasm` file |
 | [`src/model.ts`](src/model.ts) | Decode `ScSpecEntry[]` into the view model; name types like the CLI |
+| [`src/meta.ts`](src/meta.ts) | Decode `contractmetav0` / `contractenvmetav0` into the metadata model |
 | [`src/InterfaceView.tsx`](src/InterfaceView.tsx) | Render the decoded interface |
+| [`src/MetaView.tsx`](src/MetaView.tsx) | Render the decoded metadata |
 | [`src/App.tsx`](src/App.tsx) | The form, network selection, and state |
 
 ## Deploy
@@ -77,10 +84,14 @@ BASE_PATH=/lumenscan-web/ npm run build
 
 A deliberately small core, with room to grow:
 
-- **Contract metadata.** The `contractmetav0` section (SDK version, protocol) is
-  not shown yet; the CLI's `meta` view is the reference.
 - **Bundle size.** The SDK is large; code-splitting the network path from the
   file path would cut the initial download.
+
+Contract metadata is now shown: the `contractmetav0` entries (SDK version and
+any other `contractmeta!` the contract records) and the `contractenvmetav0`
+environment interface version appear in a **Meta** section below the interface,
+matching the CLI's `meta` view. It is read straight from the WASM custom
+sections — see [`src/meta.ts`](src/meta.ts).
 
 ### Shareable links
 

@@ -6,7 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-## [0.1.0]
+### Added
+
+- Contract metadata display. A **Meta** section below the interface shows the
+  `contractmetav0` key/value entries (SDK version and any other `contractmeta!`
+  the contract records) and the `contractenvmetav0` environment interface
+  version, matching the `lumenscan` CLI's `meta` view. Metadata is parsed
+  straight from the WASM custom sections ([`src/meta.ts`](src/meta.ts)) without
+  compiling the module, so it works for a contract of any size; the network path
+  fetches the bytes via `getContractWasmByContractId`, and the decoder is pinned
+  to the committed `oracle.wasm` fixture by unit tests. Depends on
+  `@stellar/js-xdr` (already present transitively) for reading the XDR stream.
 
 ### Added
 
